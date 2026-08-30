@@ -94,12 +94,20 @@ pub struct MarketParams {
 
 impl MarketParams {
     /// Build a default valid set of params relative to the current ledger time.
+    ///
+    /// `collateral_token` is a freshly registered Stellar Asset Contract (SAC)
+    /// so that tests exercising `initialize_market` pass the SAC guard (#737).
+    /// Tests that need a specific token (e.g. to mint/deposit) should replace
+    /// `params.collateral_token` with their own registered SAC address before
+    /// calling `initialize_market`.
     pub fn default_valid(env: &Env) -> Self {
+        let token_admin = Address::generate(env);
+        let collateral_token = env.register_stellar_asset_contract_v2(token_admin).address();
         Self {
             question: String::from_str(env, "Will BTC reach $100k?"),
             end_time: env.ledger().timestamp() + 86_400,
             oracle_pubkey: BytesN::from_array(env, &[1u8; 32]),
-            collateral_token: Address::generate(env),
+            collateral_token,
         }
     }
 }

@@ -278,6 +278,13 @@ pub enum ContractError {
 
     /// `execute_fee_rate_change` was called before the timelock delay elapsed.
     TimelockNotElapsed = 111,
+
+    /// The `collateral_token` address passed to `initialize_market` is not a
+    /// valid Stellar Asset Contract (SAC). A non-SAC token would prevent any
+    /// deposit from succeeding and brick the market permanently.
+    ///
+    /// Pass the address of a registered SAC (e.g. USDC on testnet/mainnet).
+    InvalidCollateralToken = 112,
 }
 
 #[cfg(test)]
@@ -330,6 +337,7 @@ mod tests {
         assert_eq!(ContractError::ReentrantCall as u32, 100);
         assert_eq!(ContractError::NoPendingFeeChange as u32, 110);
         assert_eq!(ContractError::TimelockNotElapsed as u32, 111);
+        assert_eq!(ContractError::InvalidCollateralToken as u32, 112);
     }
 
     #[test]
@@ -403,16 +411,14 @@ mod tests {
             (ContractError::ReentrantCall, 100),
             (ContractError::NoPendingFeeChange, 110),
             (ContractError::TimelockNotElapsed, 111),
+            (ContractError::InvalidCollateralToken, 112),
         ];
         for i in 0..all.len() {
             for j in (i + 1)..all.len() {
                 assert_ne!(
-                    all[i].1,
-                    all[j].1,
+                    all[i].1, all[j].1,
                     "duplicate discriminant {} between {:?} and {:?}",
-                    all[i].1,
-                    all[i].0,
-                    all[j].0,
+                    all[i].1, all[i].0, all[j].0,
                 );
             }
         }

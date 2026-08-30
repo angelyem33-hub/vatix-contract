@@ -361,6 +361,30 @@ pub fn validate_admin_address(admin: &Address) -> Result<(), ContractError> {
     Ok(())
 }
 
+/// Validate that `collateral_token` is a Stellar Asset Contract (SAC) (#737).
+///
+/// A non-SAC address would brick any market that relies on it: token transfers
+/// at deposit/withdraw time would trap with no useful error and the market
+/// could never settle. This guard fails-closed at market creation.
+///
+/// The check calls `token::Client::try_decimals()` on the provided address. A
+/// valid SAC always exposes `decimals()` per the SEP-0041 interface; any address
+/// that is not a SAC-compatible contract will return an error here.
+///
+/// # Errors
+/// - [`ContractError::InvalidCollateralToken`] – address does not respond to
+///   the SAC `decimals()` interface.
+pub fn validate_collateral_token_is_sac(
+    env: &Env,
+    collateral_token: &Address,
+) -> Result<(), ContractError> {
+    let token_client = soroban_sdk::token::Client::new(env, collateral_token);
+    token_client
+        .try_decimals()
+        .map_err(|_| ContractError::InvalidCollateralToken)?;
+    Ok(())
+}
+
 /// Validate that `account` is eligible for the admin-managed fee waiver list (#584).
 ///
 /// Two misuse cases are rejected:
@@ -690,7 +714,10 @@ mod tests {
         let env = soroban_sdk::Env::default();
         let contract_id = env.register(crate::MarketContract, ());
         env.as_contract(&contract_id, || {
-            assert_eq!(require_initialized(&env), Err(ContractError::NotInitialized));
+            assert_eq!(
+                require_initialized(&env),
+                Err(ContractError::NotInitialized)
+            );
         });
     }
 
