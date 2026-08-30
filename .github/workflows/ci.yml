@@ -105,6 +105,14 @@ jobs:
       - name: Proptest fuzz (share and collateral math)
         run: cd contracts/market && PROPTEST_CASES=2000 cargo test prop_ -- --nocapture
 
+      # Run the workspace-level proptest suite that verifies the invariant
+      # `locked_collateral <= total_deposited` across full deposit→trade→withdraw
+      # sequences (Issue #739 / tests/proptest_locked_invariant.rs).
+      # This step MUST remain required in CI — removing or skipping it silently
+      # drops the only automated property-based guard on the solvency invariant.
+      - name: Proptest locked-collateral invariant (workspace)
+        run: PROPTEST_CASES=200 cargo test --workspace --tests prop_ -- --nocapture
+
       # Upload any new regression seeds discovered in this run so they are
       # available to future runs even when the cache key changes.
       - name: Upload proptest regressions

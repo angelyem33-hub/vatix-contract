@@ -1,6 +1,14 @@
-//! #354: Property tests using proptest to verify the invariant
+//! #354 / #739: Property tests using proptest to verify the invariant
 //! `locked_collateral <= total_deposited` holds after every deposit,
 //! update_position, and withdraw_unused_collateral operation.
+//!
+//! **This file MUST stay required in the contract CI pipeline** (Issue #739).
+//! It is the only property-based guard that catches regressions in the
+//! `locked_collateral <= total_deposited` solvency invariant across arbitrary
+//! sequences of deposit → trade → withdraw. The dedicated CI step is:
+//!   `PROPTEST_CASES=200 cargo test --workspace --tests prop_ -- --nocapture`
+//! (`.github/workflows/ci.yml`, "Proptest locked-collateral invariant" step).
+//! Do not remove this file or the CI step without a documented replacement.
 
 #[allow(dead_code)]
 mod helpers;
