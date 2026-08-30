@@ -32,7 +32,7 @@
 //! | `resolve_market` (oracle key)      | anyone (valid signature wins)   |
 //! | `resolve_market` (admin forced)    | admin (when oracle key is zero) |
 //! | `settle_position` / `batch_settle` | any user (resolved market)      |
-//! | `update_market_oracle`             | admin                           |
+//! | `propose_market_oracle` / `execute_market_oracle` / `cancel_market_oracle` | propose/cancel: admin; execute: anyone (timelock is the access control) | 48h timelock (#486); `execute_market_oracle` is callable by anyone once the delay has elapsed — the timelock itself is the guard, matching the fee-rate and treasury-contract rotation families. |
 //! | `add_fee_waiver` / `remove_fee_waiver` | admin                       |
 //! | `pause` / `unpause`                | admin                           |
 //! | `close_market_to_deposits`         | admin                           |
@@ -1701,8 +1701,19 @@ impl MarketContract {
 
     // ========== Oracle Pubkey Rotation (#486) ==========
 
-    /// Rotate the oracle public key used to verify resolution signatures for
-    /// `market_id`.
+    /// Propose a rotation of the oracle public key for `market_id` (step 1 of 3).
+    ///
+    /// **This is a timelocked operation** (#486). The new oracle key does not
+    /// take effect immediately. After calling `propose_market_oracle`, the
+    /// change enters a 48-hour pending window (`FEE_RATE_TIMELOCK_SECONDS`).
+    /// Only after the delay has elapsed can anyone call
+    /// [`Self::execute_market_oracle`] to apply the rotation.
+    /// Use [`Self::cancel_market_oracle`] to abort the pending change before it
+    /// executes.
+    ///
+    /// This matches the timelock pattern used by fee-rate and treasury-contract
+    /// rotation: `execute_market_oracle` is intentionally callable by anyone
+    /// once the delay elapses — the timelock itself is the access control.
     ///
     /// Intended for recovery from a compromised or retired oracle signing key
     /// without requiring the market to be recreated. Only permitted while the
@@ -1725,7 +1736,8 @@ impl MarketContract {
     ///   all-zero key, which can never produce a valid Ed25519 signature.
     ///
     /// # Events
-    /// Emits [`events::MarketOracleUpdated`] with the old and new oracle keys.
+    /// Emits [`events::MarketOracleProposed`] with the old and new oracle keys
+    /// and the `effective_at` timestamp.
     pub fn propose_market_oracle(
         env: Env,
         admin: Address,
@@ -1772,6 +1784,27 @@ impl MarketContract {
         Ok(())
     }
 
+    /// Apply a pending oracle-key rotation for `market_id` (step 2 of 3).
+    ///
+    /// **Callable by anyone** once the 48-hour timelock (`FEE_RATE_TIMELOCK_SECONDS`)
+    /// set by [`Self::propose_market_oracle`] has elapsed. The timelock is the
+    /// access control — no admin signature is required here, matching the
+    /// `execute_fee_rate_change` and `execute_treasury_contract` patterns.
+    ///
+    /// Fails with [`ContractError::TimelockNotElapsed`] if called before the
+    /// delay expires, and [`ContractError::NoPendingFeeChange`] if no proposal
+    /// is outstanding.
+    ///
+    /// # Errors
+    /// - [`ContractError::NoPendingFeeChange`] – no oracle rotation is pending.
+    /// - [`ContractError::TimelockNotElapsed`] – the 48-hour delay has not yet passed.
+    /// - [`ContractError::MarketNotFound`] – the market no longer exists.
+    /// - [`ContractError::MarketNotActive`] – the market was resolved or canceled
+    ///   before the timelock elapsed.
+    ///
+    /// # Events
+    /// Emits [`events::MarketOracleUpdated`] with the old and new oracle keys
+    /// and the execution timestamp.
     pub fn execute_market_oracle(env: Env, market_id: u32) -> Result<(), ContractError> {
         validation::require_initialized(&env)?;
         validation::require_not_paused(&env)?;
@@ -1805,6 +1838,14 @@ impl MarketContract {
         Ok(())
     }
 
+    /// Cancel a pending oracle-key rotation for `market_id` (step 3 of 3, abort path).
+    ///
+    /// Clears the pending proposal set by [`Self::propose_market_oracle`] so it
+    /// can no longer be applied via [`Self::execute_market_oracle`]. Only the
+    /// stored admin may call this.
+    ///
+    /// # Errors
+    /// - [`ContractError::NotAdmin`] – `admin` is not the stored admin.
     pub fn cancel_market_oracle(
         env: Env,
         admin: Address,
