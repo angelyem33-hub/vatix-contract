@@ -29,6 +29,18 @@ mod test {
         (env, admin, client, contract_id)
     }
 
+    /// Register a fresh Stellar Asset Contract (SAC) and return its address.
+    ///
+    /// `initialize_market` requires the collateral token to be a SAC (#737).
+    /// Tests that pass a plain `Address::generate` address will now fail with
+    /// `InvalidCollateralToken`. Use this helper wherever a valid collateral
+    /// token address is needed.
+    fn make_sac(env: &Env) -> Address {
+        let token_admin = Address::generate(env);
+        env.register_stellar_asset_contract_v2(token_admin)
+            .address()
+    }
+
     fn get_market_from_storage(env: &Env, contract_id: &Address, market_id: u32) -> Market {
         env.as_contract(contract_id, || {
             storage::get_market(env, market_id)
@@ -188,7 +200,7 @@ mod test {
         let question = String::from_str(&env, "Will BTC reach $100k by March?");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let market_id = client.initialize_market(
             &admin,
@@ -219,7 +231,7 @@ mod test {
         let question = String::from_str(&env, "Question 1");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let market_id_1 = client.initialize_market(
             &admin,
@@ -261,7 +273,7 @@ mod test {
         let question = String::from_str(&env, "Market to cancel");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         // Create first market (ID 1)
         let market_id_1 = client.initialize_market(
@@ -307,7 +319,7 @@ mod test {
         let question = String::from_str(&env, "Will BTC reach $100k?");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         client.initialize_market(
             &non_admin,
@@ -327,7 +339,7 @@ mod test {
         let empty_question = String::from_str(&env, "");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         client.initialize_market(
             &admin,
@@ -351,7 +363,7 @@ mod test {
 
         let past_end_time = env.ledger().timestamp() - 1;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         client.initialize_market(
             &admin,
@@ -371,7 +383,7 @@ mod test {
         let question = String::from_str(&env, "Will BTC reach $100k?");
         let end_time = env.ledger().timestamp() + 86400;
         let zero_pubkey = BytesN::from_array(&env, &[0u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         client.initialize_market(
             &admin,
@@ -390,7 +402,7 @@ mod test {
         let question = String::from_str(&env, "Test market");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let current_time = env.ledger().timestamp();
 
@@ -436,7 +448,7 @@ mod test {
         let question = String::from_str(&env, "Market with metadata");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         let metadata_uri = Some(String::from_str(&env, "ipfs://QmXxx"));
 
         let market_id = client.initialize_market(
@@ -459,7 +471,7 @@ mod test {
         let question = String::from_str(&env, "Market without metadata");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         let metadata_uri: Option<String> = None;
 
         let market_id = client.initialize_market(
@@ -483,7 +495,7 @@ mod test {
         let question = String::from_str(&env, "Market with empty metadata");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         let metadata_uri = Some(String::from_str(&env, ""));
 
         client.initialize_market(
@@ -504,7 +516,7 @@ mod test {
         let question = String::from_str(&env, "Market with overlong metadata");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         let long_str = "a".repeat(2049);
         let metadata_uri = Some(String::from_str(&env, &long_str));
 
@@ -525,7 +537,7 @@ mod test {
         let question = String::from_str(&env, "Event test market");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         client.initialize_market(
             &admin,
@@ -538,6 +550,61 @@ mod test {
 
         let events = env.events().all();
         assert!(events.len() > 0);
+    }
+
+    /// #737: `initialize_market` must reject a random address (non-SAC) as the
+    /// collateral token. A non-SAC token would brick deposits and withdrawals
+    /// with no useful error at runtime; the guard must fire at market creation.
+    #[test]
+    fn test_initialize_market_non_sac_collateral_token_fails() {
+        use crate::error::ContractError;
+        let (env, admin, client, _contract_id) = create_test_contract();
+
+        let question = String::from_str(&env, "Will BTC reach $100k?");
+        let end_time = env.ledger().timestamp() + 86400;
+        let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
+        // A plain generated address is NOT a SAC and must be rejected.
+        let non_sac_token = Address::generate(&env);
+
+        let result = client.try_initialize_market(
+            &admin,
+            &question,
+            &end_time,
+            &oracle_pubkey,
+            &non_sac_token,
+            &None,
+        );
+
+        assert_eq!(
+            result,
+            Err(Ok(ContractError::InvalidCollateralToken)),
+            "initialize_market must reject a non-SAC collateral token"
+        );
+    }
+
+    /// #737: `initialize_market` succeeds when the collateral token is a valid SAC.
+    #[test]
+    fn test_initialize_market_sac_collateral_token_succeeds() {
+        let (env, admin, client, _contract_id) = create_test_contract();
+
+        let question = String::from_str(&env, "Will BTC reach $100k?");
+        let end_time = env.ledger().timestamp() + 86400;
+        let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
+        let sac_token = make_sac(&env);
+
+        let result = client.try_initialize_market(
+            &admin,
+            &question,
+            &end_time,
+            &oracle_pubkey,
+            &sac_token,
+            &None,
+        );
+
+        assert!(
+            result.is_ok(),
+            "initialize_market must accept a valid SAC token"
+        );
     }
 
     // ========== resolve_market tests ==========
@@ -570,7 +637,7 @@ mod test {
         let question = String::from_str(&env, "Test market");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let market_id = client.initialize_market(
             &admin,
@@ -612,7 +679,7 @@ mod test {
         let question = String::from_str(&env, "Test market");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let _market_id = client.initialize_market(
             &admin,
@@ -645,7 +712,7 @@ mod test {
         let question = String::from_str(&env, "Test market");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let market_id = client.initialize_market(
             &admin,
@@ -686,7 +753,7 @@ mod test {
         // Create a market
         let question = String::from_str(&env, "Test market");
         let end_time = env.ledger().timestamp() + 86400;
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         // Generate test keypair and signature
         let market_id = 1u32;
@@ -756,7 +823,7 @@ mod test {
         let market_id = 1u32;
         let outcome = true;
         let (oracle_pubkey, signature) = generate_test_keypair_and_sign(&env, market_id, outcome);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         client.initialize_market(
             &admin,
             &question,
@@ -794,7 +861,7 @@ mod test {
         let market_id = 1u32;
         let outcome = true;
         let (oracle_pubkey, signature) = generate_test_keypair_and_sign(&env, market_id, outcome);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         client.initialize_market(
             &admin,
             &question,
@@ -833,7 +900,7 @@ mod test {
         let market_id = 1u32;
         let outcome = true;
         let (oracle_pubkey, signature) = generate_test_keypair_and_sign(&env, market_id, outcome);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         client.initialize_market(
             &admin,
             &question,
@@ -886,7 +953,7 @@ mod test {
         let market_id = 1u32;
         let outcome = true;
         let (oracle_pubkey, signature) = generate_test_keypair_and_sign(&env, market_id, outcome);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         client.initialize_market(
             &admin,
             &question,
@@ -982,7 +1049,7 @@ mod test {
         let question = String::from_str(&env, "Test market");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let market_id = client.initialize_market(
             &admin,
@@ -1009,7 +1076,7 @@ mod test {
         // Create a market
         let question = String::from_str(&env, "Test market");
         let end_time = env.ledger().timestamp() + 86400;
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         // Generate test keypair and signature
         let market_id = 1u32;
@@ -1286,7 +1353,7 @@ mod test {
         let question = String::from_str(&env, "Will BTC reach $200k?");
         let end_time = env.ledger().timestamp() + 86400; // 24 h from now
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         client.initialize_market(
             &admin,
@@ -1680,7 +1747,7 @@ mod test {
         let question = String::from_str(&env, "still admin?");
         let end_time = env.ledger().timestamp() + 86_400;
         let oracle_pubkey = BytesN::from_array(&env, &[9u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         // The original admin still holds admin powers.
         let market_id = client.initialize_market(
@@ -1811,7 +1878,7 @@ mod test {
         let question = String::from_str(&env, "Will ETH flip BTC?");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let market_id = client.initialize_market(
             &new_admin,
@@ -1835,7 +1902,7 @@ mod test {
         let question = String::from_str(&env, "Will ETH flip BTC?");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let result = client.try_initialize_market(
             &admin,
@@ -2061,7 +2128,7 @@ mod test {
             storage::set_version(&env);
         });
 
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         let question = String::from_str(&env, "Will it rain tomorrow?");
         let end_time = env.ledger().timestamp() + 86400;
         let oracle_pubkey = BytesN::from_array(&env, &[1u8; 32]);
@@ -2844,7 +2911,7 @@ mod test {
         let question = String::from_str(&env, "Stranger cannot admin?");
         let end_time = env.ledger().timestamp() + 86_400;
         let oracle_pubkey = BytesN::from_array(&env, &[7u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         let market_id = client.initialize_market(
             &admin,
             &question,
@@ -3023,7 +3090,10 @@ mod test {
 
         // A second void is rejected — no silent double-transition.
         let result = client.try_void_market(&resolution, &market_id);
-        assert_eq!(result, Err(Ok(crate::error::ContractError::MarketNotActive)));
+        assert_eq!(
+            result,
+            Err(Ok(crate::error::ContractError::MarketNotActive))
+        );
     }
 
     #[test]
@@ -3126,7 +3196,7 @@ mod test {
         let question = String::from_str(&env, "Will ETH reach $10k by end of year?");
         let end_time = env.ledger().timestamp() + 86_400;
         let oracle_pubkey = BytesN::from_array(&env, &[2u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
         let created_at = env.ledger().timestamp();
 
         let market_id = client.initialize_market(
@@ -3192,7 +3262,7 @@ mod test {
         let question = String::from_str(&env, "Closed-deposits test market");
         let end_time = env.ledger().timestamp() + 86_400;
         let oracle_pubkey = BytesN::from_array(&env, &[3u8; 32]);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let market_id = client.initialize_market(
             &admin,
@@ -3223,7 +3293,7 @@ mod test {
         let question = String::from_str(&env, "Resolution status test market");
         let end_time = env.ledger().timestamp() + 86_400;
         let (oracle_pubkey, signature) = generate_test_keypair_and_sign(&env, 1, true);
-        let collateral_token = Address::generate(&env);
+        let collateral_token = make_sac(&env);
 
         let market_id = client.initialize_market(
             &admin,

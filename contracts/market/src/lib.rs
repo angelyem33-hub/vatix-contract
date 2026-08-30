@@ -154,6 +154,12 @@ impl MarketContract {
     /// - [`ContractError::InvalidQuestion`] – question is empty or ≥ 500 chars
     /// - [`ContractError::InvalidTimestamp`] – `end_time` is in the past or
     ///   more than one year in the future
+    /// - [`ContractError::InvalidSignature`] – `oracle_pubkey` is the all-zero key
+    /// - [`ContractError::InvalidCollateralToken`] – `collateral_token` is not a
+    ///   Stellar Asset Contract (SAC); rejected to prevent bricks at deposit time
+    /// - [`ContractError::InvalidSignature`] – `oracle_pubkey` is the all-zero key
+    /// - [`ContractError::InvalidCollateralToken`] – `collateral_token` is not a
+    ///   Stellar Asset Contract (SAC); rejected to prevent bricks at deposit time
     ///
     /// # Events
     /// Emits [`MarketCreated`] with `market_id`, `creator`, `question`,
@@ -385,6 +391,11 @@ impl MarketContract {
         if oracle_pubkey == BytesN::from_array(&env, &[0u8; 32]) {
             return Err(ContractError::InvalidSignature);
         }
+
+        // Guard: collateral_token must be a SAC (#737).
+        // A non-SAC token would brick deposits/withdrawals with no useful error.
+        // Fail closed here rather than discovering the problem at deposit time.
+        validation::validate_collateral_token_is_sac(&env, &collateral_token)?;
 
         // 3. Generate market ID
         let market_id = storage::increment_market_id(&env)?;
